@@ -20,6 +20,7 @@ public class CharacterMotor : MonoBehaviour
     private Vector2 moveInput;
     private Vector2 facingDirection = Vector2.down; // Default facing down
     private bool isAttacking;
+    private bool isKnockedBack;
 
     private static readonly int RunHash = Animator.StringToHash("Run");
     private static readonly int IdleHash = Animator.StringToHash("Idle");
@@ -46,6 +47,8 @@ public class CharacterMotor : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (isKnockedBack) return;
+
         if (isAttacking)
         {
             rb.linearVelocity = Vector2.zero; // Change to rb.velocity on Unity 2022 or older
@@ -55,7 +58,7 @@ public class CharacterMotor : MonoBehaviour
         rb.linearVelocity = moveInput * moveSpeed; // Change to rb.velocity on Unity 2022 or older
     }
 
-    // --- PUBLIC METHODS CALLED BY PLAYER OR AI ---
+    // --- PUBLIC METHODS CALLED BY PLAYER, AI, OR HEALTH ---
 
     public void SetMoveDirection(Vector2 direction)
     {
@@ -64,18 +67,32 @@ public class CharacterMotor : MonoBehaviour
 
     public void TriggerAttack()
     {
-        if (isAttacking) return;
+        if (isAttacking || isKnockedBack) return;
         StartCoroutine(PerformAttack());
     }
 
+    public void ApplyKnockback(Vector2 force, float duration)
+    {
+        if (isKnockedBack) return;
+        StartCoroutine(KnockbackRoutine(force, duration));
+    }
+
     // --- INTERNAL HELPERS ---
+
+    private IEnumerator KnockbackRoutine(Vector2 force, float duration)
+    {
+        isKnockedBack = true;
+        rb.linearVelocity = force; // Change to rb.velocity on Unity 2022 or older
+        yield return new WaitForSeconds(duration);
+        rb.linearVelocity = Vector2.zero; // Change to rb.velocity on Unity 2022 or older
+        isKnockedBack = false;
+    }
 
     private IEnumerator PerformAttack()
     {
         isAttacking = true;
         anim.SetTrigger(AttackHash);
 
-        // Position and rotate the hitbox ahead of the character
         if (attackHitbox != null)
         {
             attackHitbox.transform.localPosition = facingDirection * hitboxDistance;
@@ -83,7 +100,7 @@ public class CharacterMotor : MonoBehaviour
             attackHitbox.transform.localRotation = Quaternion.Euler(0, 0, angle);
         }
 
-        // 1. Wind-up phase (sword raising)
+        // 1. Wind-up phase
         yield return new WaitForSeconds(attackWindup);
 
         // 2. Active hit phase
@@ -91,7 +108,7 @@ public class CharacterMotor : MonoBehaviour
         yield return new WaitForSeconds(hitboxActiveTime);
         if (attackHitbox != null) attackHitbox.SetActive(false);
 
-        // 3. Follow-through / recovery phase
+        // 3. Recovery phase
         yield return new WaitForSeconds(attackRecovery);
 
         isAttacking = false;
@@ -99,7 +116,7 @@ public class CharacterMotor : MonoBehaviour
 
     private void UpdateAnimations()
     {
-        bool isMoving = moveInput.sqrMagnitude > 0.01f && !isAttacking;
+        bool isMoving = moveInput.sqrMagnitude > 0.01f && !isAttacking && !isKnockedBack;
 
         anim.SetBool(RunHash, isMoving);
         anim.SetBool(IdleHash, !isMoving);

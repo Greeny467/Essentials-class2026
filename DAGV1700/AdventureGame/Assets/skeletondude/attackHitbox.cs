@@ -4,11 +4,11 @@ using UnityEngine;
 public class AttackHitbox : MonoBehaviour
 {
     public int damage = 1;
+    public float knockbackForce = 8f;
     public LayerMask targetLayers; // Set to "Enemy" on Player, and "Player" on Enemy
 
     private HashSet<Collider2D> hitTargets = new HashSet<Collider2D>();
 
-    // Automatically clears the hit list every time the hitbox is turned on
     void OnEnable()
     {
         hitTargets.Clear();
@@ -16,25 +16,25 @@ public class AttackHitbox : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        // 1. Check if the object is on a layer we are allowed to hit
+        // 1. Check layer
         if (((1 << other.gameObject.layer) & targetLayers) == 0) return;
 
-        // 2. Prevent hitting the same target twice in one swing
+        // 2. Prevent double hits in one swing
         if (hitTargets.Contains(other)) return;
         hitTargets.Add(other);
 
-        // 3. Apply damage (Replace IDamageable with your own Health script if needed)
+        // 3. Apply damage and knockback
         if (other.TryGetComponent(out IDamageable target))
         {
-            target.TakeDamage(damage);
+            Vector2 knockbackDir = (other.transform.position - transform.root.position).normalized;
+            target.TakeDamage(damage, knockbackDir, knockbackForce);
         }
         
         Debug.Log($"{transform.root.name} hit {other.name}!");
     }
 }
 
-// Optional interface so any object (Player, Enemy, Breakable Crate) can take damage
 public interface IDamageable
 {
-    void TakeDamage(int amount);
+    void TakeDamage(int amount, Vector2 knockbackDirection, float knockbackForce);
 }

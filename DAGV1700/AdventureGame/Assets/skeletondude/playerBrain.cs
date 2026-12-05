@@ -3,6 +3,10 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterMotor))]
 public class PlayerBrain : MonoBehaviour
 {
+    [Header("Interaction")]
+    public float interactRange = 1.0f;
+    public LayerMask interactableLayer; // Assign to an "Interactable" layer
+
     private CharacterMotor motor;
 
     void Awake()
@@ -22,5 +26,27 @@ public class PlayerBrain : MonoBehaviour
         {
             motor.TriggerAttack();
         }
+
+        // 3. Read Interact (E key)
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            TryInteract();
+        }
+    }
+
+    private void TryInteract()
+    {
+        Collider2D hit = Physics2D.OverlapCircle(transform.position, interactRange, interactableLayer);
+        if (hit != null && hit.TryGetComponent(out IInteractable interactable))
+        {
+            interactable.Interact(gameObject);
+        }
+    }
+
+    // Visualizes the interaction radius in the Unity Editor
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, interactRange);
     }
 }
